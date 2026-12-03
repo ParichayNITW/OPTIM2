@@ -1,5 +1,4 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
 import { usePipelineStore } from '../store/pipelineStore'
 
 const navItems = [
@@ -10,12 +9,9 @@ const navItems = [
 ]
 
 export function Layout() {
-  const { user, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const { loadCase, saveCase } = usePipelineStore()
-
-  const handleLogout = () => { logout(); navigate('/login') }
 
   const handleImport = () => {
     const input = document.createElement('input')
@@ -90,13 +86,7 @@ export function Layout() {
         </div>
 
         <div className="px-4 py-4 border-t border-brand-700">
-          <div className="text-xs text-blue-300 truncate">{user?.email}</div>
-          <button
-            onClick={handleLogout}
-            className="mt-2 text-xs text-blue-300 hover:text-white transition-colors"
-          >
-            Sign out
-          </button>
+          <div className="text-xs text-blue-300">Pipeline Optima™</div>
         </div>
       </aside>
 

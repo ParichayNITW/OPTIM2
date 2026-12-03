@@ -1,16 +1,10 @@
-"""FastAPI dependency injection helpers."""
+"""FastAPI dependency injection helpers — auth-free build."""
 
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-# JWTError is now ValueError (pure-python jwt in auth_utils)
 from sqlalchemy.orm import Session
 
-from backend.auth_utils import decode_token
 from backend.db import User, get_session
-
-bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def db_session():
@@ -21,31 +15,34 @@ def db_session():
         session.close()
 
 
-def current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    session: Session = Depends(db_session),
-) -> User:
-    if not credentials:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    try:
-        payload = decode_token(credentials.credentials)
-        user_id = int(payload["sub"])
-    except (ValueError, KeyError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    user = session.get(User, user_id)
+def _stub_user(session: Session) -> User:
+    """Get or create the single local user (no auth required)."""
+    user = session.get(User, 1)
     if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-    return user
+        user = User(id=1, email="local@pipeline-optima", hashed_password="", name="Local User")
+        session.add(user)
+        try:
+            session.commit()
+            session.refresh(user)
+        except Exception:
+            session.rollback()
+            user = session.get(User, 1)
+    return user  # type: ignore[return-value]
 
 
-def optional_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    session: Session = Depends(db_session),
-) -> User | None:
-    if not credentials:
-        return None
+def current_user(session: Session = None) -> User:  # type: ignore[assignment]
+    """Auth-free: always returns local stub user."""
+    s = get_session()
     try:
-        payload = decode_token(credentials.credentials)
-        return session.get(User, int(payload["sub"]))
-    except Exception:
-        return None
+        return _stub_user(s)
+    finally:
+        s.close()
+
+
+def optional_user() -> User | None:
+    """Auth-free: always returns local stub user."""
+    s = get_session()
+    try:
+        return _stub_user(s)
+    finally:
+        s.close()
