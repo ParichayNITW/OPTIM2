@@ -30,6 +30,46 @@ from typing import Dict, Tuple
 import numpy as np
 import pandas as pd
 
+# ── Fitted saturation-curve DRA model (Apr–Oct 2025, 1 773 steady hours) ─────
+# %DR  = DRmax × ppm / (K + ppm)
+# DRmax = exp(P[0] + P[1]·ln(visc/6) + P[2]·ln(Q/2700))
+# K     = exp(P[3] + P[4]·ln(visc/6) + P[5]·ln(Q/2700))
+_P: list[float] = [
+    3.595084784457421, -0.6062723906220072, 1.446521521028207,
+    1.401788485595725, -0.8238553678737044, 1.560557176242614,
+]
+_VISC_MAX_MODEL: float = 14.0   # cSt — clamp heavier crudes to this bracket
+_FLOW_MIN_MODEL: float = 2300.0
+_FLOW_MAX_MODEL: float = 3300.0
+_FLOW_REF_MODEL: float = 2700.0
+_CURRENT_FLOW: float   = _FLOW_REF_MODEL   # updated by set_current_flow()
+
+
+def set_current_flow(Q: float) -> None:
+    """Set the pipeline flow rate (m³/h) for the saturation-curve DRA model.
+
+    Call in worker.py before each solve_pipeline_with_types() so DR% uses the
+    correct hourly flow. Q is clamped to the fitted range 2300–3300 m³/h.
+    """
+    global _CURRENT_FLOW
+    _CURRENT_FLOW = max(_FLOW_MIN_MODEL, min(_FLOW_MAX_MODEL, float(Q)))
+
+
+def get_current_flow() -> float:
+    """Return the flow rate currently set for the saturation-curve model."""
+    return _CURRENT_FLOW
+
+
+def _drmax_k(visc: float, Q: float) -> tuple[float, float]:
+    """Return (DRmax, K) for the saturation-curve model at visc cSt and Q m³/h."""
+    q = max(_FLOW_MIN_MODEL, min(_FLOW_MAX_MODEL, Q))
+    lv = math.log(visc / 6.0)
+    lq = math.log(q / _FLOW_REF_MODEL)
+    drmax = math.exp(_P[0] + _P[1] * lv + _P[2] * lq)
+    k     = math.exp(_P[3] + _P[4] * lv + _P[5] * lq)
+    return drmax, k
+# ─────────────────────────────────────────────────────────────────────────────
+
 # Mapping of viscosity (cSt) to CSV file name
 DRA_CSV_FILES: Dict[float, str] = {
     1: "1 cst.csv",
@@ -217,27 +257,37 @@ def get_ppm_for_dr(
     dra_curve_data: Dict[float, pd.DataFrame | None] = _DEFAULT_CURVE_SENTINEL,
     rounding_step: float | None = None,
 ) -> float:
-    """Interpolate PPM for a given drag reduction and viscosity.
+    """Return the DRA ppm required to achieve ``dr`` % drag reduction.
 
-    Returns the PPM value rounded up to the next whole PPM (or custom
-    increment).
+    Uses the fitted saturation-curve model by default (the global data path).
+    Falls back to the CSV-interpolation path only when a custom
+    ``dra_curve_data`` dict is supplied (e.g. unit tests with mock data).
+    PPM is rounded up to the next multiple of ``rounding_step`` (default 1 ppm).
     """
-
     step_value = _normalise_rounding_step(rounding_step)
 
-    if dra_curve_data is _DEFAULT_CURVE_SENTINEL or dra_curve_data is DRA_CURVE_DATA:
-        dra_curve_data = DRA_CURVE_DATA
-        key = _round_cache_key(visc, dr, step_value)
-        cached = _PPM_CACHE.get(key)
-        if cached is not None:
-            return cached
-        result = _compute_ppm_for_dr(visc, dr, dra_curve_data, step_value)
-        if len(_PPM_CACHE) > 8192:
-            _PPM_CACHE.clear()
-        _PPM_CACHE[key] = result
-        return result
+    # Custom data → keep legacy CSV path for backward compatibility
+    if dra_curve_data is not _DEFAULT_CURVE_SENTINEL and dra_curve_data is not DRA_CURVE_DATA:
+        return _compute_ppm_for_dr(visc, dr, dra_curve_data, step_value)
 
-    return _compute_ppm_for_dr(visc, dr, dra_curve_data, step_value)
+    # Saturation-curve analytical inverse: ppm = dr·K / (DRmax - dr)
+    if dr <= 0:
+        return 0.0
+    v = min(float(visc), _VISC_MAX_MODEL)
+    drmax, k = _drmax_k(v, _CURRENT_FLOW)
+    if dr >= drmax:
+        # Target exceeds model maximum — return ppm at 99.9 % of DRmax
+        dr_use = drmax * 0.999
+    else:
+        dr_use = float(dr)
+    ppm_raw = dr_use * k / (drmax - dr_use)
+    if ppm_raw <= 0.0:
+        return 0.0
+    quotient = ppm_raw / step_value
+    nearest = round(quotient)
+    if math.isclose(quotient, nearest, rel_tol=1e-9, abs_tol=1e-9):
+        return nearest * step_value
+    return math.ceil(quotient) * step_value
 
 
 def _compute_dr_for_ppm(
@@ -268,21 +318,23 @@ def get_dr_for_ppm(
     ppm: float,
     dra_curve_data: Dict[float, pd.DataFrame | None] = _DEFAULT_CURVE_SENTINEL,
 ) -> float:
-    """Inverse: interpolate %Drag Reduction for a given PPM and viscosity."""
+    """Return % Drag Reduction for a given DRA dose (ppm) and viscosity (cSt).
 
-    if dra_curve_data is _DEFAULT_CURVE_SENTINEL or dra_curve_data is DRA_CURVE_DATA:
-        dra_curve_data = DRA_CURVE_DATA
-        key = _round_cache_key(visc, ppm)
-        cached = _DR_CACHE.get(key)
-        if cached is not None:
-            return cached
-        result = _compute_dr_for_ppm(visc, ppm, dra_curve_data)
-        if len(_DR_CACHE) > 8192:
-            _DR_CACHE.clear()
-        _DR_CACHE[key] = result
-        return result
+    Uses the fitted saturation-curve model by default (the global data path).
+    Falls back to the CSV-interpolation path only when a custom
+    ``dra_curve_data`` dict is supplied (e.g. unit tests with mock data).
+    Viscosity above 14 cSt is clamped to 14 cSt (model fitting range).
+    """
+    # Custom data → keep legacy CSV path for backward compatibility
+    if dra_curve_data is not _DEFAULT_CURVE_SENTINEL and dra_curve_data is not DRA_CURVE_DATA:
+        return _compute_dr_for_ppm(visc, ppm, dra_curve_data)
 
-    return _compute_dr_for_ppm(visc, ppm, dra_curve_data)
+    # Saturation-curve model
+    if ppm <= 0:
+        return 0.0
+    v = min(float(visc), _VISC_MAX_MODEL)
+    drmax, k = _drmax_k(v, _CURRENT_FLOW)
+    return drmax * ppm / (k + ppm)
 
 
 def compute_drag_reduction(visc: float, ppm: float) -> float:
@@ -298,4 +350,6 @@ __all__ = [
     "get_ppm_for_dr",
     "get_dr_for_ppm",
     "compute_drag_reduction",
+    "set_current_flow",
+    "get_current_flow",
 ]

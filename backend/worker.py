@@ -21,6 +21,7 @@ if SOLVER_PATH not in sys.path:
     sys.path.insert(0, SOLVER_PATH)
 
 from pipeline_model import solve_pipeline_with_types, solve_branch  # noqa: E402
+import dra_utils as _dra_utils  # noqa: E402  — set_current_flow before each solve
 from backend.schedule_helpers import (  # noqa: E402
     df_from_linefill,
     shift_vol_linefill,
@@ -211,6 +212,7 @@ def _run_single_point(payload: dict) -> dict:
     if segment_floors is not None:
         kwargs["segment_floors"] = segment_floors
 
+    _dra_utils.set_current_flow(float(kwargs.get("FLOW") or 2700))
     mainline_result = solve_pipeline_with_types(**kwargs)
     if mainline_result.get("error"):
         raise RuntimeError(mainline_result.get("message", "Solver returned error"))
@@ -589,6 +591,7 @@ def _run_daily_schedule(payload: dict) -> dict:
         kwargs["linefill"] = dra_linefill
 
         # -- solve mainline --------------------------------------------------
+        _dra_utils.set_current_flow(flow_h)   # DR% model uses current hourly flow
         hour_result: dict | None = None
         error_msg: str | None = None
         try:
@@ -776,6 +779,7 @@ def _run_pumping_planner(payload: dict) -> dict:
             kwargs = _build_kwargs_for_hour(
                 payload, flow_h, kv_list, rho_list, seg_slices, hour_label, tou_rate
             )
+            _dra_utils.set_current_flow(flow_h)
             try:
                 hr = solve_pipeline_with_types(**kwargs)
                 if not hr.get("error"):
