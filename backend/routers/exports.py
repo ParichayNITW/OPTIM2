@@ -420,6 +420,38 @@ def export_pdf(
                 if fill:
                     pdf.set_fill_color(255, 255, 255)
 
+        # Per-station summary table (from first non-error hour)
+        if schedule:
+            first_good = next((h for h in schedule if not h.get("error")), None)
+            stn_keys_pdf = _extract_stn_keys(schedule)
+            if first_good and stn_keys_pdf:
+                pdf.add_page()
+                pdf.set_font("Helvetica", "B", 11)
+                pdf.cell(0, 8, "Station Summary (Start-of-Day)")
+                pdf.ln()
+                pdf.set_font("Helvetica", "B", 7)
+                stn_hdrs2 = ["Station", "Pumps", "BkW", "Eff%", "RPM", "DRA ppm", "DR%", "SDH (m)", "Res Head (m)"]
+                stn_col_w = [30, 14, 14, 12, 14, 16, 12, 18, 18]
+                for h2, w in zip(stn_hdrs2, stn_col_w):
+                    pdf.cell(w, 6, h2, border=1, align="C")
+                pdf.ln()
+                pdf.set_font("Helvetica", "", 7)
+                for k in stn_keys_pdf:
+                    stn_row = [
+                        k,
+                        str(first_good.get(f"num_pumps_{k}", "")),
+                        f"{float(first_good.get(f'motor_kw_{k}') or 0):.0f}" if first_good.get(f"motor_kw_{k}") else "—",
+                        f"{float(first_good.get(f'efficiency_{k}') or 0):.1f}" if first_good.get(f"efficiency_{k}") else "—",
+                        f"{float(first_good.get(f'speed_{k}') or 0):.0f}" if first_good.get(f"speed_{k}") else "—",
+                        f"{float(first_good.get(f'dra_ppm_{k}') or 0):.1f}" if first_good.get(f"dra_ppm_{k}") is not None else "—",
+                        f"{float(first_good.get(f'drag_reduction_{k}') or 0):.1f}%" if first_good.get(f"drag_reduction_{k}") is not None else "—",
+                        f"{float(first_good.get(f'sdh_m_{k}') or first_good.get(f'sdh_{k}') or 0):.0f}" if (first_good.get(f"sdh_m_{k}") or first_good.get(f"sdh_{k}")) else "—",
+                        f"{float(first_good.get(f'residual_head_in_{k}') or 0):.0f}" if first_good.get(f"residual_head_in_{k}") else "—",
+                    ]
+                    for v, w in zip(stn_row, stn_col_w):
+                        pdf.cell(w, 5, str(v), border=1, align="C")
+                    pdf.ln()
+
         # Backtrack notes
         bt = result.get("backtrack_notes") or []
         if bt:

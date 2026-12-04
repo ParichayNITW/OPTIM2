@@ -93,8 +93,8 @@ export function SavingsTab({ parsed }: Props) {
               <tbody>
                 {[
                   { item: 'Optimized Total Cost', val: fmtCur(parsed.totalCost), note: 'Power + DRA (this run)' },
-                  { item: 'Est. Power Cost Without DRA', val: fmtCur(powerCostWithoutDra), note: `+${avgDR.toFixed(1)}% head loss without drag reduction` },
-                  { item: 'Power Savings from DRA', val: fmtCur(powerSavings), note: 'Avoided pumping energy' },
+                  { item: 'Est. Power Cost Without DRA (approx.)', val: fmtCur(powerCostWithoutDra), note: `+${avgDR.toFixed(1)}% head loss without drag reduction — linear estimate` },
+                  { item: 'Power Savings from DRA (approx.)', val: fmtCur(powerSavings), note: 'Avoided pumping energy — approximate, not from re-solve' },
                   { item: 'DRA Chemical Cost', val: fmtCur(parsed.totalDraCost), note: 'Actual DRA expenditure' },
                   {
                     item: 'Net DRA Benefit',
