@@ -163,6 +163,59 @@ export function SystemCurvesTab({ parsed }: Props) {
           style={{ width: '100%' }}
         />
       </div>
+
+      {/* DRA System Resistance Fan */}
+      {s.drag_reduction > 0 && (
+        <div>
+          <h4 className="text-xs font-semibold text-gray-600 mb-1">DRA Resistance Fan — System Curves at Increasing DR%</h4>
+          <p className="text-xs text-gray-400 mb-2">Shows how system resistance drops as drag reduction increases from 0% to current DR%.</p>
+          <Plot
+            data={(() => {
+              const qMax = pumpCurveX.length > 0 ? pumpCurveX[pumpCurveX.length - 1] : s.pipeline_flow * 1.8;
+              const k_fric = s.pipeline_flow > 0 && s.head_loss > 0
+                ? s.head_loss / (s.pipeline_flow * s.pipeline_flow) : 0;
+              const H_static = s.head_loss > 0 ? s.tdh - s.head_loss : 0;
+              const kFricFallback = s.pipeline_flow > 0 ? s.tdh / (s.pipeline_flow * s.pipeline_flow) : 0;
+              const kf = k_fric > 0 ? k_fric : kFricFallback;
+              const hs = k_fric > 0 ? H_static : 0;
+              const maxDR = s.drag_reduction;
+              const steps = Math.min(Math.floor(maxDR / 5), 10);
+              const drLevels = Array.from({length: steps + 2}, (_, i) => {
+                if (i === 0) return 0;
+                if (i === steps + 1) return maxDR;
+                return i * 5;
+              }).filter((v, idx, arr) => arr.indexOf(v) === idx);
+
+              const palette = ['#dc2626','#f97316','#eab308','#84cc16','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#10b981','#14b8a6','#6366f1'];
+              return drLevels.map((dr, i) => {
+                const xs: number[] = [], ys: number[] = [];
+                for (let j = 0; j <= 50; j++) {
+                  const q = (j / 50) * qMax;
+                  xs.push(q);
+                  ys.push(hs + (1 - dr / 100) * kf * q * q);
+                }
+                return {
+                  x: xs, y: ys,
+                  type: 'scatter', mode: 'lines',
+                  name: `DR = ${dr.toFixed(0)}%`,
+                  line: { color: palette[i % palette.length], width: dr === 0 || dr === maxDR ? 2.5 : 1.5, dash: dr === 0 ? 'dash' : 'solid' },
+                  hovertemplate: `DR=${dr.toFixed(0)}%  Q: %{x:.0f}  H: %{y:.1f} m<extra></extra>`,
+                } as Plotly.Data;
+              });
+            })()}
+            layout={{
+              height: 320,
+              margin: { t: 20, r: 30, b: 70, l: 70 },
+              xaxis: { title: 'Flow Rate Q (m³/h)', rangemode: 'nonnegative' },
+              yaxis: { title: 'System Head H (m)', rangemode: 'nonnegative' },
+              legend: { orientation: 'h', y: -0.3, font: { size: 10 } },
+              plot_bgcolor: '#f8fafc', paper_bgcolor: 'transparent', font: { size: 11 },
+            } as unknown as Plotly.Layout}
+            config={{ displayModeBar: false, responsive: true }}
+            style={{ width: '100%' }}
+          />
+        </div>
+      )}
     </div>
   );
 }

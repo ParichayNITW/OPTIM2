@@ -90,11 +90,14 @@ def export_schedule_csv(
             "Error": "YES" if h.get("error") else "NO",
         }
         for k in stn_keys:
-            row[f"{k}_pumps"]    = h.get(f"num_pumps_{k}", "")
-            row[f"{k}_eff_pct"]  = h.get(f"efficiency_{k}", "")
-            row[f"{k}_dra_ppm"]  = h.get(f"dra_ppm_{k}", "")
-            row[f"{k}_sdh_m"]    = h.get(f"sdh_m_{k}", h.get(f"sdh_{k}", ""))
-            row[f"{k}_power_kw"] = h.get(f"power_cost_{k}", "")
+            row[f"{k}_pumps"]             = h.get(f"num_pumps_{k}", "")
+            row[f"{k}_eff_pct"]           = h.get(f"efficiency_{k}", "")
+            row[f"{k}_dra_ppm"]           = h.get(f"dra_ppm_{k}", "")
+            row[f"{k}_sdh_m"]             = h.get(f"sdh_m_{k}", h.get(f"sdh_{k}", ""))
+            row[f"{k}_power_cost_inr"]    = h.get(f"power_cost_{k}", "")
+            row[f"{k}_rpm"]               = h.get(f"speed_{k}", "")
+            row[f"{k}_drag_reduction_pct"]= h.get(f"drag_reduction_{k}", "")
+            row[f"{k}_residual_head_m"]   = h.get(f"residual_head_in_{k}", "")
         rows.append(row)
 
     if not rows:

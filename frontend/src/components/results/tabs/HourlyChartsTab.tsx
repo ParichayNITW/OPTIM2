@@ -248,6 +248,52 @@ export function HourlyChartsTab({ schedule, stations }: Props) {
           })()}
         </div>
       )}
+
+      {/* 5. Flow Rate Line Chart */}
+      <div>
+        <h4 className="text-xs font-semibold text-gray-600 mb-1">Hourly Flow Rate (m³/h)</h4>
+        {(() => {
+          const flows = schedule.hourly.map(h => h.flow);
+          const maxFlow = Math.max(...flows, 1);
+          const minFlow = Math.min(...flows.filter(f => f > 0), maxFlow);
+          const pts = flows.map((v, i) => {
+            const x = leftPad + (i / Math.max(hours.length - 1, 1)) * (lineW - leftPad - rightPad);
+            const y = chartH - bottomPad - ((v - 0) / maxFlow) * (chartH - topPad - bottomPad);
+            return `${x},${y}`;
+          });
+          return (
+            <div className="overflow-x-auto">
+              <svg width={lineW} height={chartH}>
+                {[0, 0.25, 0.5, 0.75, 1].map(frac => {
+                  const y = chartH - bottomPad - frac * (chartH - topPad - bottomPad);
+                  return (
+                    <g key={frac}>
+                      <line x1={leftPad} y1={y} x2={lineW - rightPad} y2={y} stroke="#e5e7eb" strokeWidth={1}/>
+                      <text x={leftPad - 4} y={y + 3} textAnchor="end" fontSize={10} fill="#9ca3af">
+                        {(frac * maxFlow).toFixed(0)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <polyline points={pts.join(' ')} fill="none" stroke="#3b82f6" strokeWidth={2}/>
+                {flows.map((v, i) => {
+                  const x = leftPad + (i / Math.max(hours.length - 1, 1)) * (lineW - leftPad - rightPad);
+                  const y = chartH - bottomPad - (v / maxFlow) * (chartH - topPad - bottomPad);
+                  return <circle key={i} cx={x} cy={y} r={3} fill="#3b82f6"/>;
+                })}
+                {hours.map((lbl, i) => (
+                  i % 4 === 0 && (
+                    <text key={i}
+                      x={leftPad + (i / Math.max(hours.length - 1, 1)) * (lineW - leftPad - rightPad)}
+                      y={chartH - 4} textAnchor="middle" fontSize={10} fill="#6b7280">{lbl}</text>
+                  )
+                ))}
+                <text x={leftPad - 4} y={topPad + 8} textAnchor="end" fontSize={10} fill="#6b7280">m³/h</text>
+              </svg>
+            </div>
+          );
+        })()}
+      </div>
     </div>
   );
 }

@@ -124,7 +124,7 @@ export function SummaryTab({ parsed }: Props) {
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-gray-100 text-gray-600">
-                {['Station', 'KP (km)', 'Elev (m)', 'Type', 'SDH (m)', 'Pumps', 'Speed (rpm)',
+                {['Station', 'KP (km)', 'Elev (m)', 'Type', 'SDH (m)', 'Res Head (m)', 'Pumps', 'Speed (rpm)',
                   'Eff %', 'TDH (m)', 'Head Loss (m)', 'Power (₹)', 'DRA ppm', 'DR%'].map(h => (
                   <th key={h} className="px-2 py-1.5 text-left font-semibold border-b whitespace-nowrap">{h}</th>
                 ))}
@@ -148,6 +148,7 @@ export function SummaryTab({ parsed }: Props) {
                       </span>
                     </td>
                     <td className="px-2 py-1 border-b">{s.sdh > 0 ? fmtN(s.sdh, 1) : '—'}</td>
+                    <td className="px-2 py-1 border-b">{s.residual_head_in > 0 ? fmtN(s.residual_head_in, 1) : '—'}</td>
                     <td className="px-2 py-1 border-b">{s.num_pumps > 0 ? s.num_pumps : '—'}</td>
                     <td className="px-2 py-1 border-b">{s.speed > 0 ? fmtN(s.speed, 0) : '—'}</td>
                     <td className="px-2 py-1 border-b">{s.efficiency > 0 ? fmtN(s.efficiency, 1) : '—'}</td>
@@ -159,6 +160,17 @@ export function SummaryTab({ parsed }: Props) {
                   </tr>
                 );
               })}
+              {parsed.terminalHead > 0 && (
+                <tr className="bg-green-50 font-medium">
+                  <td className="px-2 py-1 text-green-800 border-b whitespace-nowrap">Terminal</td>
+                  <td className="px-2 py-1 border-b">{fmtN(parsed.terminalKm, 1)}</td>
+                  <td className="px-2 py-1 border-b">{fmtN(parsed.terminalElev, 1)}</td>
+                  <td className="px-2 py-1 border-b"><span className="px-1.5 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Terminal</span></td>
+                  <td className="px-2 py-1 border-b">—</td>
+                  <td className="px-2 py-1 border-b text-green-700 font-semibold">{fmtN(parsed.terminalHead, 1)}</td>
+                  <td className="px-2 py-1 border-b" colSpan={8}>—</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

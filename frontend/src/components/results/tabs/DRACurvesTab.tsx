@@ -113,6 +113,61 @@ export function DRACurvesTab({ parsed }: Props) {
         />
       </div>
 
+      {/* Physical DRA saturation curves */}
+      <div>
+        <h4 className="text-xs font-semibold text-gray-600 mb-1">DRA Performance Model — %DR vs PPM at Various Viscosities</h4>
+        <p className="text-xs text-gray-400 mb-2">Michaelis-Menten saturation model at Q = 2700 m³/h reference. Dots = current operating points.</p>
+        {(() => {
+          const P = [3.595084784457421, -0.6062723906220072, 1.446521521028207, 1.401788485595725, -0.8238553678737044, 1.560557176242614];
+          const Q_ref = 2700;
+          const viscosities = [2, 4, 6, 8, 10, 14];
+          const VISC_COLORS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899'];
+          const ppmArr = Array.from({length: 51}, (_, i) => i * 10 / 50); // 0 to 10 ppm
+
+          const curveTraces = viscosities.map((visc, vi) => {
+            const lnVisc = Math.log(visc / 6);
+            const lnQ = Math.log(Q_ref / 2700);
+            const DRmax = Math.exp(P[0] + P[1] * lnVisc + P[2] * lnQ);
+            const K = Math.exp(P[3] + P[4] * lnVisc + P[5] * lnQ);
+            const drVals = ppmArr.map(ppm => DRmax * ppm / (K + ppm));
+            return {
+              x: ppmArr, y: drVals,
+              type: 'scatter', mode: 'lines',
+              name: `${visc} cSt`,
+              line: { color: VISC_COLORS[vi % VISC_COLORS.length], width: 2 },
+              hovertemplate: `${visc} cSt: %{x:.1f} ppm → %{y:.1f}% DR<extra></extra>`,
+            } as Plotly.Data;
+          });
+
+          // Operating points per station
+          const opPoints = draStations
+            .filter(s => s.dra_ppm > 0)
+            .map(s => ({
+              x: [s.dra_ppm], y: [s.drag_reduction],
+              type: 'scatter', mode: 'text+markers',
+              text: [s.name], textposition: 'top center' as const,
+              marker: { size: 10, color: '#1e293b', symbol: 'diamond' },
+              name: s.name,
+              hovertemplate: `<b>${s.name}</b><br>%{x:.1f} ppm → %{y:.1f}% DR<extra></extra>`,
+            } as Plotly.Data));
+
+          return (
+            <Plot
+              data={[...curveTraces, ...opPoints]}
+              layout={{
+                height: 320, margin: { t: 20, r: 20, b: 60, l: 60 },
+                xaxis: { title: 'DRA Dosage (ppm)', range: [0, 10] },
+                yaxis: { title: 'Drag Reduction (%)', range: [0, 50] },
+                legend: { orientation: 'h', y: -0.3, font: { size: 10 } },
+                plot_bgcolor: '#f8fafc', paper_bgcolor: 'transparent', font: { size: 10 },
+              } as unknown as Plotly.Layout}
+              config={{ displayModeBar: false, responsive: true }}
+              style={{ width: '100%' }}
+            />
+          );
+        })()}
+      </div>
+
       {/* DRA table */}
       <div>
         <h4 className="text-sm font-semibold text-gray-700 mb-1">DRA Injection Summary</h4>

@@ -269,9 +269,18 @@ def _get_tou_rate(tou_tariff: list[dict] | None, hour: int) -> float | None:
     h = hour % 24
     for slot in tou_tariff:
         try:
-            s = int(slot.get("start_hr", 0))
-            e = int(slot.get("end_hr",   24))
-            r = float(slot.get("rate",   0))
+            # Try integer keys first (start_hr/end_hr)
+            if "start_hr" in slot or "end_hr" in slot:
+                s = int(slot.get("start_hr", 0))
+                e = int(slot.get("end_hr",   24))
+            else:
+                # Parse HH:MM strings sent by frontend as {start, end}
+                start_str = str(slot.get("start", "00:00") or "00:00")
+                end_str   = str(slot.get("end",   "24:00") or "24:00")
+                s = int(start_str.split(":")[0])
+                e_str = end_str.split(":")[0]
+                e = 24 if end_str.startswith("24") else int(e_str)
+            r = float(slot.get("rate", 0))
         except (TypeError, ValueError):
             continue
         if s <= h < e:
