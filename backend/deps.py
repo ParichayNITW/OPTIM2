@@ -30,7 +30,7 @@ def _stub_user(session: Session) -> User:
     return user  # type: ignore[return-value]
 
 
-def current_user(session: Session = None) -> User:  # type: ignore[assignment]
+def current_user() -> User:
     """Auth-free: always returns local stub user."""
     s = get_session()
     try:
