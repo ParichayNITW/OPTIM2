@@ -150,7 +150,7 @@ def main():
     painter.drawText(
         QRect(0, 170, 480, 50),
         Qt.AlignmentFlag.AlignCenter,
-        "Starting optimization engine…",
+        "Starting optimization engine… (may take up to 90 s on first launch)",
     )
     painter.end()
     splash = QSplashScreen(splash_pix)
@@ -158,7 +158,7 @@ def main():
     app.processEvents()
 
     # ── Wait for server ───────────────────────────────────────────────────────────
-    deadline = time.time() + 30.0
+    deadline = time.time() + 90.0
     ready = False
     while time.time() < deadline:
         if not srv_thread.is_alive():
@@ -176,11 +176,26 @@ def main():
 
     if not ready:
         from PySide6.QtWidgets import QMessageBox
-        QMessageBox.critical(
-            None,
-            "Pipeline Optima — Startup Error",
-            f"The optimization engine failed to start within 30 seconds.\n\nCheck log: {_log_path}",
-        )
+        log_tail = ""
+        try:
+            with open(_log_path, "r", encoding="utf-8", errors="replace") as _lf:
+                _lf.seek(0, 2)
+                _sz = _lf.tell()
+                _lf.seek(max(0, _sz - 3072))
+                log_tail = _lf.read().strip()
+        except Exception:
+            pass
+        if log_tail:
+            detail = f"Error from log:\n\n{log_tail}\n\nFull log: {_log_path}"
+        else:
+            detail = (
+                "The optimization engine did not respond within 90 seconds.\n\n"
+                "On first launch after a new install, Windows Defender scans all application\n"
+                "files — this can take 60–120 seconds. Try launching again; it usually\n"
+                "succeeds on the second attempt.\n\n"
+                f"Log: {_log_path}"
+            )
+        QMessageBox.critical(None, "Pipeline Optima — Startup Error", detail)
         sys.exit(1)
 
     # ── Main window ───────────────────────────────────────────────────────────────

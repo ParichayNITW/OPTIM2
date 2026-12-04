@@ -105,6 +105,10 @@ hiddenimports = [
     "backend.schedule_helpers",
     "openpyxl",
     "fpdf",
+    "email_validator",
+    "aiofiles",
+    "aiofiles.os",
+    "aiofiles.threadpool",
     # Qt WebEngine (PySide6)
     "PySide6.QtWebEngineWidgets",
     "PySide6.QtWebEngineCore",
