@@ -45,9 +45,6 @@ for pattern in ["*.csv", "*.pkl", "*.joblib"]:
 if os.path.isdir("dra_models"):
     datas += [("dra_models", "dra_models")]
 
-# Backend package (py files included as data so they are importable at runtime)
-datas += collect_data_files("backend", include_py_files=True)
-
 # App icon
 if os.path.exists(os.path.join("assets", "icon.ico")):
     datas += [(os.path.join("assets", "icon.ico"), "assets")]
@@ -151,7 +148,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     # windowed=True means no black console window; Qt handles its own window
     console=False,
     icon="assets/icon.ico" if os.path.exists("assets/icon.ico") else None,
@@ -164,7 +161,7 @@ coll = COLLECT(
     a.zipfiles,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name="pipeline_optima",
 )

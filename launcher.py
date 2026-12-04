@@ -158,7 +158,20 @@ def main():
     app.processEvents()
 
     # ── Wait for server ───────────────────────────────────────────────────────────
-    ready = _wait_for_server(timeout=30.0)
+    deadline = time.time() + 30.0
+    ready = False
+    while time.time() < deadline:
+        if not srv_thread.is_alive():
+            break                    # server thread crashed — fail immediately
+        try:
+            conn = socket.create_connection((HOST, PORT), timeout=0.3)
+            conn.close()
+            ready = True
+            break
+        except (ConnectionRefusedError, OSError):
+            pass
+        app.processEvents()          # keep Qt message pump alive (prevents "Not Responding")
+        time.sleep(0.3)
     splash.close()
 
     if not ready:
